@@ -1,9 +1,33 @@
 import sys
+import sqlite3
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QFrame, QLineEdit, QPushButton, QComboBox, QMessageBox
 )
 from PyQt6.QtCore import Qt
+
+# database and tables creation
+connection = sqlite3.connect('my_database.db')
+cursor = connection.cursor()
+
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS Customers (
+id INTEGER PRIMARY KEY,
+username TEXT UNIQUE NOT NULL,
+password TEXT NOT NULL);
+''')
+
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS Orders (
+id INTEGER PRIMARY KEY,
+customer_id INTEGER NOT NULL,
+access_code TEXT NOT NULL,
+activation_code TEXT NOT NULL,
+expiration_month INTEGER NOT NULL,
+expiration_year INTEGER NOT NULL,
+FOREIGN KEY (customer_id) REFERENCES Customers (id));
+''')
+
 
 class BottomPanel(QFrame):
     def __init__(self, parent=None):
@@ -91,15 +115,15 @@ class MainWindow(QWidget):
 
         # Поле ввода имени
         self.field_name = QLineEdit(self)
-        self.field_name.setPlaceholderText("Введите имя")
+        self.field_name.setPlaceholderText("Введите свой username")
         self.field_name.setFixedHeight(50)
         self.field_name.setStyleSheet(field_style)
 
         # Поле ввода фамилии
-        self.field_surname = QLineEdit(self)
-        self.field_surname.setPlaceholderText("Введите фамилию")
-        self.field_surname.setFixedHeight(50)
-        self.field_surname.setStyleSheet(field_style)
+        self.field_password = QLineEdit(self)
+        self.field_password.setPlaceholderText("Введите пароль для введённого username (введите новый, если username используется впервые)")
+        self.field_password.setFixedHeight(50)
+        self.field_password.setStyleSheet(field_style)
 
         # Кнопка проверки
         self.btn = QPushButton("Ввести", self)
@@ -136,7 +160,7 @@ class MainWindow(QWidget):
         v.addSpacing(10)
         v.addWidget(self.field_name)
         v.addSpacing(10)
-        v.addWidget(self.field_surname)
+        v.addWidget(self.field_password)
         v.addSpacing(10)
         v.addLayout(btn_row)
         v.addSpacing(10)
@@ -144,6 +168,7 @@ class MainWindow(QWidget):
         v.addStretch(1)                  
 
     def on_submit(self):
+        self.bottom_panel.hide()
         if len(self.field_top.text()) != 16:
             QMessageBox.warning(self, "Ошибка", "Код доступа набран неверно - количество символов не равно 16")
         elif not (self.field_top.text()).isdigit():
@@ -153,15 +178,34 @@ class MainWindow(QWidget):
         elif not (self.field_mid.text()).isdigit():
             QMessageBox.warning(self, "Ошибка","Код активации набран неверно - не все символы являются цифрами")
         elif len(self.field_name.text()) <= 0:
-            QMessageBox.warning(self, "Ошибка","Имя набрано неверно - количество символов равно 0")
-        elif not (self.field_name.text()).isalpha():
-            QMessageBox.warning(self, "Ошибка","Имя набран неверно - не все символы являются буквами")
-        elif len(self.field_surname.text()) <= 0:
-            QMessageBox.warning(self, "Ошибка","Фамилия набрана неверно - количество символов равно 0")
-        elif not (self.field_surname.text()).isalpha():
-            QMessageBox.warning(self, "Ошибка","Фамилия набрана неверно - не все символы являются буквами")
+            QMessageBox.warning(self, "Ошибка","Username набран неверно - количество символов равно 0")
+        elif len(self.field_password.text()) <= 0:
+            QMessageBox.warning(self, "Ошибка","Пароль неверно - количество символов равно 0")
         else:
-            self.bottom_panel.show()
+            cursor.execute('SELECT password FROM Customers WHERE username = ?', (self.field_name.text(),))
+            row = cursor.fetchone()
+            password = row[0] if row else None
+            if password == None:
+                cursor.execute('INSERT INTO Customers (username, password) VALUES (?, ?)', (self.field_name.text(), self.field_password.text())) # доделать
+                cursor.execute('SELECT id FROM Customers WHERE username = ?', (self.field_name.text(),))
+                customer_id = cursor.fetchone()[0]
+                cursor.execute('INSERT INTO Orders (customer_id, access_code, activation_code, expiration_month, expiration_year) VALUES (?, ?, ?, ?, ?)',\
+                               (customer_id, self.field_top.text(), self.field_mid.text(), self.combo_left.currentText(), self.combo_right.currentText()))
+                self.bottom_panel.show()
+            elif password == self.field_password.text():
+                cursor.execute('SELECT id FROM Customers WHERE username = ?', (self.field_name.text(),))
+                customer_id = cursor.fetchone()[0]
+                cursor.execute('INSERT INTO Orders (customer_id, access_code, activation_code, expiration_month, expiration_year) VALUES (?, ?, ?, ?, ?)',\
+                               (customer_id, self.field_top.text(), self.field_mid.text(), self.combo_left.currentText(), self.combo_right.currentText()))
+                self.bottom_panel.show()
+            else:
+                QMessageBox.warning(self, "Ошибка","Пароль для указанного username неверный")
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            connection.commit()
+            connection.close()
+            self.close()
+
 
 
 if __name__ == "__main__":
@@ -169,3 +213,4 @@ if __name__ == "__main__":
     window = MainWindow()
     window.showFullScreen()
     sys.exit(app.exec())
+
