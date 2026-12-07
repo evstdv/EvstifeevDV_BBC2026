@@ -31,7 +31,7 @@ def choose_calc():
     print("2 - BIN")
     print("3 - OCT")
     print("4 - HEX")
-    print("5 - COD")
+    print("5 - COD (названия операций: плюс, умножить. выполняет соответствующие операции с кодом UNICODE введеных аргументов (символов)")
 
     chosen_num = int(input("Введите номер калькулятора: "))
     print()
@@ -46,7 +46,7 @@ def choose_calc():
         case 4:
             return hex_calculator
         case 5:
-            return shiz_calculator
+            return cod_calculator
         case _:
             print("Выбранного калькулятора не существует. Текущий калькулятор - DEC", end = "\n\n")
             return decimal_calculator
@@ -80,7 +80,7 @@ def transform_oct(arg):
 def transform_hex(arg):
     return int(arg, 16)
 
-def transform_shz(arg):
+def transform_cod(arg):
     return ord(arg)
 
 def input_expression():
@@ -104,14 +104,14 @@ math_operations = {"+" : plus,
                    "/" : divide,
                    "^" : powpow}
 
-shiz_operations = {"ы":     plus,
-                   "авава": multiply}
+cod_operations = {"плюс":     plus,
+                  "умножить": multiply}
 
 decimal_calculator = Calculator(math_operations, transform_dec)
 binary_calculator  = Calculator(math_operations, transform_bin)
 octal_calculator   = Calculator(math_operations, transform_oct)
 hex_calculator     = Calculator(math_operations, transform_hex)
-shiz_calculator    = Calculator(shiz_operations, transform_shz)
+cod_calculator     = Calculator(cod_operations, transform_cod)
 
 current_calculator = decimal_calculator
 
